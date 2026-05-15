@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resource Allocation Graph – OS Project</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    display: grid;
+    grid-template-rows: 56px 1fr;
+    grid-template-columns: 200px 1fr 260px;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  header {
+    grid-column: 1 / -1;
+    background: #16213e;
+    border-bottom: 2px solid #0f3460;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 14px;
+  }
+  header h1 { font-size: 16px; font-weight: 700; color: #e94560; letter-spacing: 1px; }
+  header span { font-size: 12px; color: #888; }
+  .badge {
+    margin-left: auto;
+    background: #0f3460;
+    color: #4fc3f7;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  /* LEFT SIDEBAR */
+  .sidebar {
+    background: #16213e;
+    border-right: 1px solid #0f3460;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+  }
+  .sidebar label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #555;
+    text-transform: uppercase;
+    padding: 8px 6px 4px;
+  }
+  .tool-btn {
+    background: transparent;
+    border: 1px solid #0f3460;
+    color: #ccc;
+    border-radius: 7px;
+    padding: 9px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    text-align: left;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-btn:hover { background: #0f3460; color: #fff; }
+  .tool-btn.active { background: #0f3460; border-color: #4fc3f7; color: #4fc3f7; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dp { background: #4fc3f7; }
+  .dr { background: #ffb74d; }
+  .da { background: #66bb6a; }
+  .dq { background: #ef5350; }
+  .dd { background: #777; }
+  hr { border: none; border-top: 1px solid #0f3460; margin: 6px 0; }
+  .action-btn {
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: opacity 0.15s;
+    width: 100%;
+  }
+  .action-btn:hover { opacity: 0.85; }
+  .btn-detect { background: #1b5e20; border-color: #66bb6a; color: #a5d6a7; }
+  .btn-avoidance { background: #1a237e; border-color: #5c6bc0; color: #9fa8da; }
+  .btn-demo { background: #37474f; border-color: #78909c; color: #cfd8dc; }
+  .btn-clear { background: transparent; border-color: #333; color: #777; }
+
+  /* CANVAS */
+  .canvas-area {
+    position: relative;
+    background: #12122a;
+    overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; cursor: crosshair; }
+  .hint {
+    position: absolute;
+    bottom: 14px; left: 50%;
+    transform: translateX(-50%);
+    background: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 11px;
+    color: #666;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* RIGHT PANEL */
+  .rpanel {
+    background: #16213e;
+    border-left: 1px solid #0f3460;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .rp-block {
+    padding: 14px;
+    border-bottom: 1px solid #0f3460;
+  }
+  .rp-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #444;
+    margin-bottom: 10px;
+  }
+
+  /* Status card */
+  .status {
+    border-radius: 10px;
+    padding: 12px 14px;
+    border: 1px solid #0f3460;
+    background: #1a1a2e;
+  }
+  .status.safe { background: #1b3a1f; border-color: #388e3c; }
+  .status.deadlock { background: #3e1111; border-color: #c62828; }
+  .status.avoid-safe { background: #0d1b4b; border-color: #3949ab; }
+  .status.avoid-unsafe { background: #3e2a00; border-color: #e65100; }
+  .st-icon { font-size: 22px; margin-bottom: 4px; }
+  .st-title { font-size: 13px; font-weight: 700; color: #eee; margin-bottom: 4px; }
+  .st-desc { font-size: 11px; color: #888; line-height: 1.6; }
+  .safe .st-title { color: #a5d6a7; }
+  .deadlock .st-title { color: #ef9a9a; }
+  .avoid-safe .st-title { color: #9fa8da; }
+  .avoid-unsafe .st-title { color: #ffcc80; }
+
+  /* Stats */
+  .stats { display: flex; gap: 6px; margin-bottom: 12px; }
+  .stat {
+    flex: 1; text-align: center;
+    background: #1a1a2e;
+    border: 1px solid #0f3460;
+    border-radius: 7px;
+    padding: 8px 4px;
+  }
+  .stat-n { font-size: 20px; font-weight: 700; color: #4fc3f7; font-family: monospace; }
+  .stat-k { font-size: 9px; color: #555; text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+  /* Matrix */
+  .matrix-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 10px; width: 100%; font-family: monospace; }
+  th { color: #666; padding: 3px 6px; font-size: 9px; }
+  td { padding: 3px 7px; text-align: center; }
+  tr:nth-child(even) td { background: #1a1a2e; }
+  .p-name { color: #4fc3f7; font-weight: 700; }
+  .r-name { color: #ffb74d; }
+  .val-a { color: #66bb6a; font-weight: 700; }
+  .val-r { color: #ef5350; font-weight: 700; }
+
+  /* Log */
+  .log-wrap {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  }
+  .log-head {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; color: #444;
+    padding: 10px 14px 4px;
+  }
+  .log-area {
+    flex: 1; overflow-y: auto;
+    padding: 4px 14px 14px;
+    font-family: monospace;
+    font-size: 10px;
+    line-height: 2;
+    color: #666;
+  }
+  .log-area::-webkit-scrollbar { width: 4px; }
+  .log-area::-webkit-scrollbar-thumb { background: #0f3460; border-radius: 2px; }
+  .l-ok { color: #66bb6a; }
+  .l-err { color: #ef5350; }
+  .l-info { color: #4fc3f7; }
+  .l-warn { color: #ffb74d; }
+
+  /* Instance input popup */
+  .popup {
+    display: none;
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    background: #16213e;
+    border: 2px solid #4fc3f7;
+    border-radius: 12px;
+    padding: 20px 24px;
+    z-index: 100;
+    min-width: 220px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  .popup h3 { font-size: 14px; margin-bottom: 12px; color: #4fc3f7; }
+  .popup input {
+    width: 100%; padding: 8px 12px;
+    background: #1a1a2e; border: 1px solid #0f3460;
+    color: #eee; border-radius: 6px; font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .popup-btns { display: flex; gap: 8px; }
+  .popup-btns button {
+    flex: 1; padding: 8px;
+    border-radius: 6px; border: 1px solid;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .popup-ok { background: #1b5e20; border-color: #66bb6a; color: #a5d6a7; }
+  .popup-cancel { background: transparent; border-color: #333; color: #666; }
+  .overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 99;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <h1>🔗 RAG Simulator</h1>
+  <span>Resource Allocation Graph</span>
+  <span class="badge">OS Project — CS351</span>
+</header>
+
+<!-- LEFT SIDEBAR -->
+<aside class="sidebar">
+  <label>Add Nodes</label>
+  <button class="tool-btn active" id="btn-proc" onclick="setMode('proc')">
+    <span class="dot dp"></span> Add Process
+  </button>
+  <button class="tool-btn" id="btn-res" onclick="setMode('res')">
+    <span class="dot dr"></span> Add Resource
+  </button>
+
+  <label>Draw Edges</label>
+  <button class="tool-btn" id="btn-alloc" onclick="setMode('alloc')">
+    <span class="dot da"></span> Allocation (R→P)
+  </button>
+  <button class="tool-btn" id="btn-req" onclick="setMode('req')">
+    <span class="dot dq"></span> Request (P→R)
+  </button>
+
+  <label>Edit</label>
+  <button class="tool-btn" id="btn-del" onclick="setMode('del')">
+    <span class="dot dd"></span> Delete Node
+  </button>
+
+  <hr>
+
+  <button class="action-btn btn-detect" onclick="runDetection()">
+    🔍 Detect Deadlock
+  </button>
+  <button class="action-btn btn-avoidance" onclick="runAvoidance()">
+    🛡️ Check Avoidance
+  </button>
+  <button class="action-btn btn-demo" onclick="loadDemo()">
+    ⚡ Load Example
+  </button>
+  <button class="action-btn btn-clear" onclick="clearAll()">
+    🗑️ Clear All
+  </button>
+</aside>
+
+<!-- CANVAS -->
+<main class="canvas-area">
+  <canvas id="canvas"></canvas>
+  <div class="hint" id="hint">Select a tool on the left, then click the canvas</div>
+</main>
+
+<!-- RIGHT PANEL -->
+<aside class="rpanel">
+  <div class="rp-block">
+    <div class="rp-title">Result</div>
+    <div class="status" id="status-card">
+      <div class="st-icon">⏳</div>
+      <div class="st-title">Waiting</div>
+      <div class="st-desc">Build the graph and press Detect or Check Avoidance.</div>
+    </div>
+  </div>
+
+  <div class="rp-block">
+    <div class="stats">
+      <div class="stat"><div class="stat-n" id="cnt-p">0</div><div class="stat-k">Proc</div></div>
+      <div class="stat"><div class="stat-n" id="cnt-r">0</div><div class="stat-k">Res</div></div>
+      <div class="stat"><div class="stat-n" id="cnt-e">0</div><div class="stat-k">Edges</div></div>
+    </div>
+    <div class="rp-title">Allocation Matrix</div>
+    <div class="matrix-wrap">
+      <table id="mx-table">
+        <tr><td colspan="5" style="color:#555;font-size:10px;padding:6px">Add nodes to see matrix</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="log-wrap">
+    <div class="log-head">Event Log</div>
+    <div class="log-area" id="log-area"><span class="l-info">[ready]</span> Start building your graph…<br></div>
+  </div>
+</aside>
+
+<!-- Instance Popup -->
+<div class="overlay" id="overlay" onclick="closePopup()"></div>
+<div class="popup" id="popup">
+  <h3>Resource Instances</h3>
+  <input type="number" id="inst-input" min="1" max="10" value="1" placeholder="Number of instances">
+  <div class="popup-btns">
+    <button class="popup-ok" onclick="confirmInstance()">OK</button>
+    <button class="popup-cancel" onclick="closePopup()">Cancel</button>
+  </div>
+</div>
+
+<script>
+// ─── Constants ───
+const PR = 24, RW = 52, RH = 34;
+let mode = 'proc';
+let nodes = [], edges = [];
+let nc = { P: 0, R: 0 };
+let dragging = null, dOff = { x: 0, y: 0 };
+let edgeStart = null;
+let mp = { x: 0, y: 0 };
+let dlNodes = new Set();
+let pendingResPos = null;
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+// ─── Resize ───
+function resize() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  draw();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── Mode ───
+const HINTS = {
+  proc:  'Click canvas to place a Process (circle)',
+  res:   'Click canvas to place a Resource (rectangle) — you will set instances',
+  alloc: 'Click Resource first, then Process (Allocation: R→P)',
+  req:   'Click Process first, then Resource (Request: P→R)',
+  del:   'Click any node to delete it and its edges'
+};
+function setMode(m) {
+  mode = m; edgeStart = null;
+  ['proc','res','alloc','req','del'].forEach(id =>
+    document.getElementById('btn-' + id)?.classList.remove('active'));
+  document.getElementById('btn-' + m)?.classList.add('active');
+  document.getElementById('hint').textContent = HINTS[m] || '';
+}
+
+// ─── Instance popup ───
+function openPopup(x, y) {
+  pendingResPos = { x, y };
+  document.getElementById('inst-input').value = 1;
+  document.getElementById('popup').style.display = 'block';
+  document.getElementById('overlay').style.display = 'block';
+  setTimeout(() => document.getElementById('inst-input').focus(), 50);
+}
+function closePopup() {
+  pendingResPos = null;
+  document.getElementById('popup').style.display = 'none';
+  document.getElementById('overlay').style.display = 'none';
+}
+function confirmInstance() {
+  const inst = parseInt(document.getElementById('inst-input').value);
+  if (isNaN(inst) || inst < 1 || inst > 10) {
+    alert('Please enter a number between 1 and 10.');
+    return;
+  }
+  if (pendingResPos) {
+    const id = 'R' + nc.R;
+    nodes.push({ id, type: 'res', x: pendingResPos.x, y: pendingResPos.y, label: id, instances: inst });
+    nc.R++;
+    log(`[add] Resource ${id} (${inst} instance${inst>1?'s':''})`, 'info');
+    dlNodes.clear();
+    updateUI(); draw();
+  }
+  closePopup();
+}
+document.getElementById('inst-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmInstance();
+  if (e.key === 'Escape') closePopup();
+});
+
+// ─── Geometry ───
+function hit(n, x, y) {
+  if (n.type === 'proc') return Math.hypot(x - n.x, y - n.y) < PR + 6;
+  return x > n.x - RW/2 - 6 && x < n.x + RW/2 + 6 && y > n.y - RH/2 - 6 && y < n.y + RH/2 + 6;
+}
+function edgePt(n, tx, ty) {
+  const dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy) || 1;
+  if (n.type === 'proc') return { x: n.x + dx/d*PR, y: n.y + dy/d*PR };
+  const hw = RW/2, hh = RH/2;
+  const t = Math.min(hw / Math.abs(dx || 0.001), hh / Math.abs(dy || 0.001));
+  return { x: n.x + dx*t, y: n.y + dy*t };
+}
+
+// ─── Draw ───
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+  edges.forEach(drawEdge);
+  // ghost edge
+  if (edgeStart && (mode === 'alloc' || mode === 'req')) {
+    const ep = edgePt(edgeStart, mp.x, mp.y);
+    ctx.save();
+    ctx.strokeStyle = mode === 'alloc' ? 'rgba(102,187,106,.5)' : 'rgba(239,83,80,.5)';
+    ctx.lineWidth = 1.5;
+    if (mode === 'req') ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(ep.x, ep.y); ctx.lineTo(mp.x, mp.y); ctx.stroke();
+    ctx.setLineDash([]); ctx.restore();
+  }
+  nodes.forEach(drawNode);
+}
+
+function drawGrid() {
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let x = 20; x < canvas.width; x += 30)
+    for (let y = 20; y < canvas.height; y += 30) {
+      ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI*2); ctx.fill();
+    }
+}
+
+function drawEdge(e) {
+  const s = nodes.find(n => n.id === e.from);
+  const t = nodes.find(n => n.id === e.to);
+  if (!s || !t) return;
+  const sp = edgePt(s, t.x, t.y);
+  const tp = edgePt(t, s.x, s.y);
+  const dead = dlNodes.has(s.id) && dlNodes.has(t.id);
+  const col = dead ? '#ef5350'
+    : e.type === 'alloc' ? '#66bb6a' : '#ef5350';
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = dead ? 2.5 : 1.8;
+  if (e.type === 'req') ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+  ctx.setLineDash([]);
+  // arrowhead
+  const ang = Math.atan2(tp.y - sp.y, tp.x - sp.x);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(tp.x, tp.y);
+  ctx.lineTo(tp.x - Math.cos(ang - 0.4)*10, tp.y - Math.sin(ang - 0.4)*10);
+  ctx.lineTo(tp.x - Math.cos(ang + 0.4)*10, tp.y - Math.sin(ang + 0.4)*10);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawNode(n) {
+  const dead = dlNodes.has(n.id);
+  ctx.save();
+  if (n.type === 'proc') {
+    ctx.beginPath(); ctx.arc(n.x, n.y, PR, 0, Math.PI*2);
+    ctx.fillStyle = dead ? 'rgba(239,83,80,.2)' : 'rgba(79,195,247,.15)';
+    ctx.fill();
+    ctx.strokeStyle = dead ? '#ef5350' : '#4fc3f7';
+    ctx.lineWidth = dead ? 2.5 : 2; ctx.stroke();
+    ctx.fillStyle = dead ? '#ef9a9a' : '#81d4fa';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(n.label, n.x, n.y);
+  } else {
+    const x = n.x - RW/2, y = n.y - RH/2, r = 5;
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.lineTo(x+RW-r,y); ctx.arcTo(x+RW,y,x+RW,y+r,r);
+    ctx.lineTo(x+RW,y+RH-r); ctx.arcTo(x+RW,y+RH,x+RW-r,y+RH,r);
+    ctx.lineTo(x+r,y+RH); ctx.arcTo(x,y+RH,x,y+RH-r,r);
+    ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+    ctx.fillStyle = dead ? 'rgba(239,83,80,.15)' : 'rgba(255,183,77,.12)';
+    ctx.fill();
+    ctx.strokeStyle = dead ? '#ef5350' : '#ffb74d';
+    ctx.lineWidth = dead ? 2.5 : 2; ctx.stroke();
+    ctx.fillStyle = dead ? '#ef9a9a' : '#ffcc80';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(n.label, n.x, n.y - 6);
+    // instance dots
+    const inst = n.instances || 1, gap = 10, sx = n.x - (inst-1)*gap/2;
+    for (let i = 0; i < inst; i++) {
+      ctx.beginPath(); ctx.arc(sx + i*gap, n.y + 8, 3.5, 0, Math.PI*2);
+      ctx.fillStyle = dead ? '#ef5350' : '#ffb74d';
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ─── Mouse ───
+canvas.addEventListener('mousedown', e => {
+  const { x, y } = pos(e);
+  const h = nodes.slice().reverse().find(n => hit(n, x, y));
+
+  if (mode === 'del') {
+    if (h) {
+      nodes = nodes.filter(n => n.id !== h.id);
+      edges = edges.filter(e => e.from !== h.id && e.to !== h.id);
+      log(`[delete] Removed ${h.label}`, 'warn');
+      updateUI(); draw();
+    }
+    return;
+  }
+
+  if (mode === 'alloc' || mode === 'req') {
+    if (h) {
+      if (!edgeStart) {
+        if (mode === 'alloc' && h.type !== 'res') { log('[error] Allocation must start from a Resource', 'err'); return; }
+        if (mode === 'req' && h.type !== 'proc') { log('[error] Request must start from a Process', 'err'); return; }
+        edgeStart = h;
+        log(`[edge] Selected ${h.label} as start`, 'info');
+      } else {
+        if (mode === 'alloc' && h.type !== 'proc') { log('[error] Allocation must end at a Process', 'err'); edgeStart = null; return; }
+        if (mode === 'req' && h.type !== 'res') { log('[error] Request must end at a Resource', 'err'); edgeStart = null; return; }
+        if (h.id !== edgeStart.id && !edges.find(ed => ed.from === edgeStart.id && ed.to === h.id)) {
+          edges.push({ from: edgeStart.id, to: h.id, type: mode });
+          log(`[edge] ${edgeStart.label} → ${h.label} (${mode === 'alloc' ? 'Allocation' : 'Request'})`, 'ok');
+        }
+        edgeStart = null;
+        updateUI(); draw();
+      }
+    } else {
+      edgeStart = null;
+    }
+    return;
+  }
+
+  if (h) { dragging = h; dOff = { x: x - h.x, y: y - h.y }; return; }
+
+  if (mode === 'proc') {
+    const id = 'P' + nc.P;
+    nodes.push({ id, type: 'proc', x, y, label: id });
+    nc.P++;
+    log(`[add] Process ${id}`, 'info');
+    dlNodes.clear(); updateUI(); draw();
+  } else if (mode === 'res') {
+    openPopup(x, y);
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const { x, y } = pos(e); mp = { x, y };
+  if (dragging) { dragging.x = x - dOff.x; dragging.y = y - dOff.y; }
+  draw();
+});
+canvas.addEventListener('mouseup', () => { dragging = null; });
+canvas.addEventListener('mouseleave', () => { dragging = null; });
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+// ─── DEADLOCK DETECTION (Cycle Detection via DFS) ───
+function runDetection() {
+  dlNodes.clear();
+  if (!nodes.length) { log('[error] Graph is empty!', 'err'); return; }
+
+  const adj = {};
+  nodes.forEach(n => adj[n.id] = []);
+  edges.forEach(e => adj[e.from].push(e.to));
+
+  const visited = new Set(), recStack = new Set(), cycles = [];
+  function dfs(node, path) {
+    visited.add(node); recStack.add(node);
+    for (const nb of (adj[node] || [])) {
+      if (!visited.has(nb)) { dfs(nb, [...path, nb]); }
+      else if (recStack.has(nb)) {
+        const ci = path.indexOf(nb);
+        cycles.push(ci >= 0 ? path.slice(ci) : [nb, node]);
+      }
+    }
+    recStack.delete(node);
+  }
+  Object.keys(adj).forEach(n => { if (!visited.has(n)) dfs(n, [n]); });
+
+  const sc = document.getElementById('status-card');
+  if (cycles.length) {
+    cycles.flat().forEach(id => dlNodes.add(id));
+    sc.className = 'status deadlock';
+    sc.innerHTML = `<div class="st-icon">⛔</div>
+      <div class="st-title">DEADLOCK DETECTED</div>
+      <div class="st-desc">${cycles.length} cycle(s) found.<br>
+      ${cycles.map((c,i) => `<b>Cycle ${i+1}:</b> ${c.join(' → ')} → ${c[0]}`).join('<br>')}</div>`;
+    log(`[detect] ⛔ DEADLOCK — ${cycles.length} cycle(s)`, 'err');
+  } else {
+    sc.className = 'status safe';
+    sc.innerHTML = `<div class="st-icon">✅</div>
+      <div class="st-title">NO DEADLOCK</div>
+      <div class="st-desc">No cycles found. System is in a safe state.</div>`;
+    log('[detect] ✅ No deadlock. System is safe.', 'ok');
+  }
+  draw();
+}
+
+// ─── DEADLOCK AVOIDANCE (Banker's-style Safe State Check) ───
+// For each resource: total instances = node.instances
+// Allocated to process P from resource R = allocation edge R→P exists
+// Requested by process P from resource R = request edge P→R exists
+// Safe state: there exists a sequence where each process can finish
+function runAvoidance() {
+  dlNodes.clear();
+  const procs = nodes.filter(n => n.type === 'proc');
+  const ress  = nodes.filter(n => n.type === 'res');
+
+  if (!procs.length || !ress.length) {
+    log('[avoidance] Need at least one process and one resource', 'err'); return;
+  }
+
+  // Build allocation and need matrices
+  // available[r] = instances(r) - sum of allocations to all processes
+  const available = {};
+  ress.forEach(r => { available[r.id] = r.instances || 1; });
+  edges.forEach(e => {
+    if (e.type === 'alloc') { available[e.from]--; }
+  });
+
+  // For each process: what is allocated and what is needed
+  const alloc = {}, need = {};
+  procs.forEach(p => {
+    alloc[p.id] = {};
+    need[p.id] = {};
+    ress.forEach(r => { alloc[p.id][r.id] = 0; need[p.id][r.id] = 0; });
+  });
+  edges.forEach(e => {
+    if (e.type === 'alloc') alloc[e.to][e.from] = 1;
+    if (e.type === 'req')   need[e.from][e.to] = 1;
+  });
+
+  // Banker's algorithm: find safe sequence
+  const finished = new Set();
+  const safeSeq = [];
+  let progress = true;
+
+  while (progress) {
+    progress = false;
+    for (const p of procs) {
+      if (finished.has(p.id)) continue;
+      // Can all needs of p be satisfied with available?
+      const canRun = ress.every(r => need[p.id][r.id] <= (available[r.id] || 0));
+      if (canRun) {
+        // Simulate finish: release allocations
+        ress.forEach(r => { available[r.id] = (available[r.id] || 0) + (alloc[p.id][r.id] || 0); });
+        finished.add(p.id);
+        safeSeq.push(p.id);
+        progress = true;
+      }
+    }
+  }
+
+  const sc = document.getElementById('status-card');
+  if (finished.size === procs.length) {
+    sc.className = 'status avoid-safe';
+    sc.innerHTML = `<div class="st-icon">🛡️</div>
+      <div class="st-title">SAFE STATE</div>
+      <div class="st-desc">System is in a safe state.<br><b>Safe sequence:</b> ${safeSeq.join(' → ')}</div>`;
+    log(`[avoidance] 🛡️ Safe state. Sequence: ${safeSeq.join(' → ')}`, 'ok');
+  } else {
+    const unsafe = procs.filter(p => !finished.has(p.id)).map(p => p.id);
+    unsafe.forEach(id => dlNodes.add(id));
+    sc.className = 'status avoid-unsafe';
+    sc.innerHTML = `<div class="st-icon">⚠️</div>
+      <div class="st-title">UNSAFE STATE</div>
+      <div class="st-desc">No safe sequence exists!<br>Potential deadlock involving: <b>${unsafe.join(', ')}</b></div>`;
+    log(`[avoidance] ⚠️ UNSAFE — no safe sequence. At-risk: ${unsafe.join(', ')}`, 'err');
+  }
+  draw();
+}
+
+// ─── Demo ───
+function loadDemo() {
+  clearAll(true);
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  nodes = [
+    { id:'P0', type:'proc', x:cx-160, y:cy-60, label:'P0' },
+    { id:'P1', type:'proc', x:cx-160, y:cy+60, label:'P1' },
+    { id:'P2', type:'proc', x:cx+20,  y:cy,    label:'P2' },
+    { id:'R0', type:'res',  x:cx+160, y:cy-80, label:'R0', instances:1 },
+    { id:'R1', type:'res',  x:cx+160, y:cy+80, label:'R1', instances:2 },
+  ];
+  nc = { P:3, R:2 };
+  edges = [
+    { from:'R0', to:'P0', type:'alloc' },
+    { from:'R1', to:'P1', type:'alloc' },
+    { from:'P0', to:'R1', type:'req'   },
+    { from:'P1', to:'R0', type:'req'   },
+    { from:'R0', to:'P2', type:'alloc' },
+  ];
+  log('[demo] Example loaded: P0↔P1 deadlock cycle', 'info');
+  log('  P0 holds R0, waiting for R1', 'info');
+  log('  P1 holds R1, waiting for R0  →  CYCLE!', 'warn');
+  log('  P2 holds R0 (not in cycle)', 'info');
+  updateUI(); draw();
+}
+
+// ─── Clear ───
+function clearAll(silent = false) {
+  nodes = []; edges = []; nc = { P:0, R:0 };
+  dlNodes.clear(); edgeStart = null;
+  const sc = document.getElementById('status-card');
+  sc.className = 'status';
+  sc.innerHTML = `<div class="st-icon">⏳</div><div class="st-title">Waiting</div>
+    <div class="st-desc">Build the graph and press Detect or Check Avoidance.</div>`;
+  if (!silent) log('[clear] Graph cleared.', 'warn');
+  updateUI(); draw();
+}
+
+// ─── UI ───
+function updateUI() {
+  document.getElementById('cnt-p').textContent = nodes.filter(n => n.type === 'proc').length;
+  document.getElementById('cnt-r').textContent = nodes.filter(n => n.type === 'res').length;
+  document.getElementById('cnt-e').textContent = edges.length;
+  buildMatrix();
+}
+
+function buildMatrix() {
+  const ps = nodes.filter(n => n.type === 'proc');
+  const rs = nodes.filter(n => n.type === 'res');
+  const t = document.getElementById('mx-table');
+  if (!ps.length || !rs.length) {
+    t.innerHTML = '<tr><td colspan="6" style="color:#555;font-size:10px;padding:6px">Add processes and resources</td></tr>';
+    return;
+  }
+  let h = `<tr><th></th>${rs.map(r => `<th class="r-name">${r.id}(${r.instances||1})</th>`).join('')}</tr>`;
+  ps.forEach(p => {
+    h += `<tr><td class="p-name">${p.id}</td>`;
+    rs.forEach(r => {
+      const a = edges.find(e => e.from === r.id && e.to === p.id && e.type === 'alloc');
+      const q = edges.find(e => e.from === p.id && e.to === r.id && e.type === 'req');
+      const v = a ? `<span class="val-a">A</span>`
+               : q ? `<span class="val-r">R</span>`
+               : `<span style="color:#333">·</span>`;
+      h += `<td>${v}</td>`;
+    });
+    h += '</tr>';
+  });
+  t.innerHTML = h;
+}
+
+function log(msg, type = '') {
+  const area = document.getElementById('log-area');
+  const cls = type === 'ok' ? 'l-ok' : type === 'err' ? 'l-err' : type === 'info' ? 'l-info' : type === 'warn' ? 'l-warn' : '';
+  area.innerHTML += `<span class="${cls}">${msg}</span>\n`;
+  area.scrollTop = area.scrollHeight;
+}
+</script>
+</body>
+</html>
